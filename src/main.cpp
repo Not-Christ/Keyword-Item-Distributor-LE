@@ -7,8 +7,7 @@
 
 namespace MessageHandler
 {
-	bool shouldLookupForms{ false };
-	bool shouldLogErrors{ false };
+	INI::LookupResult lookupResult{};
 
 	void OnSKSEMessage(SKSEMessagingInterface::Message* a_message)
 	{
@@ -18,23 +17,27 @@ namespace MessageHandler
 		switch (a_message->type) {
 		case SKSEMessagingInterface::kMessage_PostLoad:
 			{
-				std::tie(shouldLookupForms, shouldLogErrors) = INI::GetConfigs();
-				Hooks::Install();
-				if (shouldLookupForms) {
-					Settings::GetSingleton()->LoadSettings();
+				Settings::GetSingleton()->LoadSettings();
+				lookupResult = INI::GetConfigs();
+				if (lookupResult.shouldLookupForms) {
+					Hooks::Install();
 				}
 			}
 			break;
 		case SKSEMessagingInterface::kMessage_PostPostLoad:
 			{
-				REX::INFO("{:*^50}", "MERGES");
-				MergeMapperPluginAPI::GetMergeMapperInterface001();
-				REX::INFO("INFO - MergeMapper not applicable on Skyrim LE");
+				if (lookupResult.shouldLookupForms) {
+					REX::INFO("{:*^50}", "MERGES");
+					MergeMapperPluginAPI::GetMergeMapperInterface001();
+					REX::INFO("INFO - MergeMapper not applicable on Skyrim LE");
+				}
 			}
 			break;
 		case SKSEMessagingInterface::kMessage_DataLoaded:
 			{
-				if (shouldLookupForms) {
+				lookupResult.ShowOldFolderWarning();
+
+				if (lookupResult.shouldLookupForms) {
 					REX::FTimer timer;
 					timer.Start();
 					if (Forms::LookupForms()) {
@@ -44,6 +47,8 @@ namespace MessageHandler
 
 						ExclusiveGroups::Manager::GetSingleton()->LookupExclusiveGroups();
 						ExclusiveGroups::Manager::GetSingleton()->LogExclusiveGroupsLookup();
+
+						RE::ClearFileCache();
 
 						timer.Start();
 						Distribute::AddKeywords();
@@ -62,8 +67,15 @@ namespace MessageHandler
 
 				SKSE::SendModCallbackEvent("KID_KeywordDistributionDone");
 
-				if (shouldLogErrors) {
-					REX::ERROR("[KID] Errors found when reading configs. Check {}.log for more info.", Version::PROJECT);
+				if (lookupResult.shouldLogErrors) {
+					const auto logDir = SKSE::log::log_directory();
+					const auto error = logDir ?
+					                       std::format("[KID] Errors found when reading configs. Check {}.log in {} for more info", Version::PROJECT, logDir->string()) :
+					                       std::format("[KID] Errors found when reading configs. Check {}.log for more info", Version::PROJECT);
+					REX::ERROR("{}", error);
+					if (auto* console = RE::ConsoleLog::GetSingleton()) {
+						console->Print("%s", error.c_str());
+					}
 				}
 			}
 			break;

@@ -7,24 +7,26 @@
 ConfigFilterSet::ConfigFilterSet(const std::string& a_str)
 {
 	constexpr auto get_filter = [](std::string& entry) {
-		auto  topLevelModifier = (entry[0] == '+' || entry[0] == '-') ? entry[0] : '+';
-		auto& filterEntry = (topLevelModifier == entry[0]) ? entry.erase(0, 1) : entry;
-		bool  partialModifier = !filterEntry.empty() && filterEntry[0] == '*';
+		const bool excludeModifier = entry[0] == '-';
+		if (excludeModifier) {
+			entry.erase(0, 1);
+		}
+		bool partialModifier = !entry.empty() && entry[0] == '*';
 
 		if (partialModifier) {
-			filterEntry.erase(0, 1);
+			entry.erase(0, 1);
 		}
 
 		const bool isModelPath =
-			filterEntry.find(".nif") != std::string::npos ||
-			filterEntry.find(".NIF") != std::string::npos ||
-			filterEntry.find('\\') != std::string::npos ||
-			filterEntry.find('/') != std::string::npos;
+			entry.find(".nif") != std::string::npos ||
+			entry.find(".NIF") != std::string::npos ||
+			entry.find('\\') != std::string::npos ||
+			entry.find('/') != std::string::npos;
 		if (isModelPath) {
-			RE::SanitizePath(filterEntry);
+			RE::SanitizePath(entry);
 		}
 
-		return FilterRule<RawForm>(topLevelModifier == '-', partialModifier, filterEntry, isModelPath);
+		return FilterRule<RawForm>(excludeModifier, partialModifier, std::move(entry), isModelPath);
 	};
 
 	for (auto& entry : STR::SPLIT(a_str, ",")) {

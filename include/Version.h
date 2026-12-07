@@ -5,9 +5,9 @@
 
 namespace Version
 {
-	inline constexpr std::uint32_t MAJOR = 3;
-	inline constexpr std::uint32_t MINOR = 4;
-	inline constexpr std::uint32_t PATCH = 0;
+	inline constexpr std::uint32_t MAJOR = 5;
+	inline constexpr std::uint32_t MINOR = 0;
+	inline constexpr std::uint32_t PATCH = 1;
 	inline constexpr std::string_view PROJECT = "po3_KeywordItemDistributor";
-	inline constexpr std::string_view NAME = "3.4.0-LE";
+	inline constexpr std::string_view NAME = "5.0.1-LE";
 }

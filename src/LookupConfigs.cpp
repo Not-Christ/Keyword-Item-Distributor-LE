@@ -1,5 +1,7 @@
 #include "LookupConfigs.h"
 #include "ExclusiveGroups.h"
+#include "Settings.h"
+#include "Version.h"
 
 namespace INI
 {
@@ -51,24 +53,82 @@ namespace INI
 		}
 	}
 
-	std::pair<bool, bool> GetConfigs()
+	bool LookupResult::HasOldConfigs()
+	{
+		oldConfigs = distribution::get_configs(R"(Data\)", "_KID");
+		if (!oldConfigs.empty()) {
+			REX::WARN("Keyword Item Distributor: {} _KID INI(s) found in Data\\ were not loaded. Move them to Data\\KeywordItemDistributor:", oldConfigs.size());
+			for (const auto& config : oldConfigs) {
+				REX::WARN("\t{}", config);
+			}
+			REX::WARN("Distribution will be skipped");
+			return true;
+		}
+		return false;
+	}
+
+	void LookupResult::ShowOldFolderWarning() const
+	{
+		if (!oldConfigs.empty()) {
+			const auto msg = std::format(
+				"Keyword Item Distributor\n\n"
+				"Found {} _KID.ini config(s) in the Data folder. Keyword Item Distributor {} only loads configs from Data\\KeywordItemDistributor.\n\n"
+				"Move them to Data\\KeywordItemDistributor.",
+				oldConfigs.size(), Version::NAME);
+			if (auto* console = RE::ConsoleLog::GetSingleton()) {
+				console->Print("%s", msg.c_str());
+			}
+		}
+	}
+
+	LookupResult GetConfigs()
 	{
 		REX::INFO("{:*^50}", "INI");
 
-		std::vector<std::string> configs = distribution::get_configs(R"(Data\KeywordItemDistributor)", "_KID"sv);
+		LookupResult result{};
 
-		if (configs.empty()) {
-			if (ShowOldFolderWarning("Keyword Item Distributor", "KeywordItemDistributor", "_KID")) {
-				return { false, false };
+		std::vector<std::string> configs = distribution::get_configs(R"(Data\KeywordItemDistributor)", "_KID"sv);
+		const std::size_t        newFolderCount = configs.size();
+
+		if (Settings::GetSingleton()->ShouldLoadLegacyConfigs()) {
+			auto legacyConfigs = distribution::get_configs(R"(Data\)", "_KID"sv);
+			if (!legacyConfigs.empty()) {
+				IStringSet seenFilenames;
+				seenFilenames.reserve(configs.size());
+				for (const auto& path : configs) {
+					seenFilenames.insert(std::filesystem::path(path).filename().string());
+				}
+
+				std::size_t addedLegacy = 0;
+				for (auto& legacyPath : legacyConfigs) {
+					const auto filename = std::filesystem::path(legacyPath).filename().string();
+					if (seenFilenames.contains(filename)) {
+						REX::WARN("\tSkipping duplicate legacy config {} (overridden by Data\\KeywordItemDistributor\\{})", legacyPath, filename);
+						continue;
+					}
+					configs.push_back(std::move(legacyPath));
+					++addedLegacy;
+				}
+				std::sort(configs.begin(), configs.end());
+				REX::INFO("{} matching inis found ({} in Data\\KeywordItemDistributor\\, {} legacy in Data\\)...", configs.size(), newFolderCount, addedLegacy);
+			} else {
+				REX::INFO("{} matching inis found...", configs.size());
 			}
 
-			REX::WARN("No .ini files with _KID suffix were found in Data\\KeywordItemDistributor folder, aborting...");
-			return { false, false };
+			if (configs.empty()) {
+				REX::WARN("No .ini files with _KID suffix were found in Data\\KeywordItemDistributor or Data\\, aborting...");
+				return result;
+			}
+		} else {
+			if (configs.empty()) {
+				if (!result.HasOldConfigs()) {
+					REX::WARN("No .ini files with _KID suffix were found in Data\\KeywordItemDistributor folder, aborting...");
+				}
+				return result;
+			}
+
+			REX::INFO("{} matching inis found...", configs.size());
 		}
-
-		REX::INFO("{} matching inis found", configs.size());
-
-		bool shouldLogErrors{ false };
 
 		for (auto& path : configs) {
 			REX::INFO("\tINI : {}", path);
@@ -103,26 +163,13 @@ namespace INI
 
 					} catch (...) {
 						REX::ERROR("\t\tFailed to parse entry [Keyword = {}]", entry);
-						shouldLogErrors = true;
+						result.shouldLogErrors = true;
 					}
 				}
 			}
 		}
 
-		return { true, shouldLogErrors };
-	}
-
-	bool ShowOldFolderWarning(std::string_view a_mod, std::string_view a_folder, std::string_view a_suffix)
-	{
-		auto oldConfigs = distribution::get_configs(R"(Data\)", a_suffix);
-		if (!oldConfigs.empty()) {
-			const auto count = oldConfigs.size();
-			REX::WARN("{}: {} {} INI(s) found in Data\\ were not loaded. Move them to Data\\{}:", a_mod, count, a_suffix, a_folder);
-			for (const auto& config : oldConfigs) {
-				REX::WARN("\t{}", config);
-			}
-			return true;
-		}
-		return false;
+		result.shouldLookupForms = true;
+		return result;
 	}
 }

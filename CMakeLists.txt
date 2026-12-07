@@ -43,7 +43,7 @@ set_target_properties(po3_KeywordItemDistributor PROPERTIES
 )
 
 configure_file(
-    "${REFS_DIR}/Keyword-Item-Distributor/Skyrim/Data/SKSE/Plugins/po3_KeywordItemDistributor.ini"
+    "${CMAKE_CURRENT_SOURCE_DIR}/SKSE/Plugins/po3_KeywordItemDistributor.ini"
     "${CMAKE_CURRENT_BINARY_DIR}/po3_KeywordItemDistributor.ini"
     COPYONLY
 )

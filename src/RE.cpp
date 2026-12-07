@@ -6,6 +6,13 @@ namespace RE
 	{
 		a_string = STR::TO_LOWER(a_string);
 
+		if (a_string.find('/') == std::string::npos &&
+			a_string.find("\\\\") == std::string::npos &&
+			a_string.find("meshes\\") == std::string::npos &&
+			!a_string.starts_with('\\')) {
+			return;
+		}
+
 		static const std::regex slashPattern(R"(/+|\\+)");
 		static const std::regex leadingSlashPattern(R"(^\\+)");
 		static const std::regex meshesPattern(R"(.*?[^\s]meshes\\|^meshes\\)");
@@ -28,7 +35,7 @@ namespace RE
 		return nullptr;
 	}
 
-	inline static StringMap<const RE::TESFile*> fileCache;
+	inline static StringMap<const TESFile*> fileCache;
 
 	const TESFile* LookupModByName(std::string_view a_modName)
 	{
