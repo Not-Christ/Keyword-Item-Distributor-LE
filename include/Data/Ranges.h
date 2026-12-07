@@ -1,0 +1,46 @@
+#pragma once
+
+template <class T>
+concept numeric = std::is_arithmetic_v<T>;
+
+template <class T>
+	requires numeric<T>
+struct Range
+{
+	Range() = default;
+
+	Range(T a_min) :
+		min(a_min)
+	{}
+	Range(T a_min, T a_max) :
+		min(a_min),
+		max(a_max)
+	{}
+	Range(const std::string& a_str)
+	{
+		static const std::regex re{
+			R"([^-+.\d]*([-+]?\d*\.?\d+)(?:[^-+.\d]+([-+]?\d*\.?\d+))?.*)"
+		};
+
+		if (std::smatch m; std::regex_match(a_str, m, re)) {
+			min = STR::TO_NUM<T>(m[1].str());
+			max = m[2].matched ? STR::TO_NUM<T>(m[2].str()) : min;
+		}
+	}
+
+	auto operator<=>(const Range&) const = default;
+
+	[[nodiscard]] bool IsValid() const { return min > std::numeric_limits<T>::lowest(); }
+	[[nodiscard]] bool IsInRange(T value) const { return value >= min && value <= max; }
+	[[nodiscard]] bool IsExact() const { return min == max; }
+
+	[[nodiscard]] T GetRandom(bool a_fixed, RE::FormID a_seed1, RE::FormID a_seed2) const
+	{
+		return IsExact() ? min :
+		       a_fixed   ? REX::TRandom<T>(REX::SZUDZIK_PAIR(a_seed1, a_seed2)).Generate(min, max) :
+		                   REX::TRandom<T>().Generate(min, max);
+	}
+
+	T min{ std::numeric_limits<T>::lowest() };
+	T max{ std::numeric_limits<T>::max() };
+};
